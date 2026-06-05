@@ -1,0 +1,109 @@
+-- ============================================================================
+--  Базовые настройки Neovim
+-- ============================================================================
+vim.opt.number = true
+vim.opt.relativenumber = true
+vim.opt.tabstop = 4
+vim.opt.shiftwidth = 4
+vim.opt.expandtab = true
+vim.opt.mouse = 'a'
+vim.opt.termguicolors = true
+
+-- ============================================================================
+--  Установка lazy.nvim (менеджер плагинов)
+-- ============================================================================
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
+  local lazyrepo = "https://github.com/folke/lazy.nvim.git"
+  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
+  if vim.v.shell_error ~= 0 then
+    vim.api.nvim_echo({ { "Failed to clone lazy.nvim:\n", "ErrorMsg" }, { out, "WarningMsg" }, { "\nPress any key to exit..." } }, true, {})
+    vim.fn.getchar()
+    os.exit(1)
+  end
+end
+vim.opt.rtp:prepend(lazypath)
+
+-- ============================================================================
+--  Список плагинов
+-- ============================================================================
+require("lazy").setup({
+  spec = {
+    -- Тема (должна загрузиться первой)
+    { "folke/tokyonight.nvim", lazy = false, priority = 1000, opts = { style = "night" } },
+
+    -- Иконки и строка статуса
+    { "nvim-tree/nvim-web-devicons", lazy = true },
+    { "nvim-lualine/lualine.nvim", dependencies = { "nvim-tree/nvim-web-devicons" }, opts = { options = { theme = "tokyonight" } } },
+
+    -- Вкладки (буферы)
+    { "akinsho/bufferline.nvim", dependencies = { "nvim-tree/nvim-web-devicons" }, opts = {} },
+
+    -- Подсказки по горячим клавишам
+    { "folke/which-key.nvim", opts = {} },
+
+    -- Treesitter — улучшенная подсветка синтаксиса (с защитой от ошибок)
+    {
+      "nvim-treesitter/nvim-treesitter",
+      build = ":TSUpdate",
+      lazy = false,            -- загружаем не лениво, чтобы модули были доступны
+      config = function()
+        local ok, configs = pcall(require, "nvim-treesitter.configs")
+        if not ok then
+          vim.notify("Treesitter configs not found, skipping setup", vim.log.levels.WARN)
+          return
+        end
+        configs.setup({
+          ensure_installed = { "lua", "vim", "javascript", "typescript", "python", "go", "rust", "c" },
+          auto_install = true,   -- автоматически устанавливать парсеры для открываемых файлов
+          highlight = { enable = true },
+          indent = { enable = true },
+        })
+      end,
+    },
+
+    -- LSP и автодополнение
+    { "neovim/nvim-lspconfig", config = function()
+        vim.lsp.enable({ "pyright", "tsserver", "clangd", "gopls", "rust_analyzer" })
+      end
+    },
+    { "williamboman/mason.nvim", opts = {} },
+    { "williamboman/mason-lspconfig.nvim", opts = { ensure_installed = { "pyright", "tsserver" } } },
+
+    -- Современное автодополнение (blink.cmp)
+    { "saghen/blink.cmp", version = "*", opts = {
+        sources = { default = { "lsp", "path", "snippets", "buffer" } },
+        keymap = { preset = "default" },
+      }
+    },
+
+    -- Полезные утилиты
+    { "windwp/nvim-autopairs", opts = {} },                     -- автоматическое закрытие скобок
+    { "numToStr/Comment.nvim", opts = {} },                     -- комментарии (gc, gcc)
+    { "folke/todo-comments.nvim", opts = {} },                  -- подсветка TODO, FIXME
+    { "nvim-telescope/telescope.nvim", dependencies = { "nvim-lua/plenary.nvim" }, opts = {} }, -- поиск файлов и текста
+  },
+  install = { colorscheme = { "habamax" } },  -- временная тема до загрузки TokyoNight
+  checker = { enabled = true },               -- проверка обновлений
+})
+
+-- ============================================================================
+--  Применение темы после завершения загрузки lazy.nvim
+-- ============================================================================
+vim.api.nvim_create_autocmd("User", {
+  pattern = "LazyDone",
+  callback = function()
+    vim.cmd.colorscheme("tokyonight")
+  end,
+})
+
+-- ============================================================================
+--  Горячие клавиши (leader = пробел)
+-- ============================================================================
+local map = vim.keymap.set
+map('n', '<leader>ff', '<cmd>Telescope find_files<CR>', { desc = "Find files" })
+map('n', '<leader>fg', '<cmd>Telescope live_grep<CR>', { desc = "Live grep" })
+map('n', '<leader>fb', '<cmd>Telescope buffers<CR>', { desc = "Find buffers" })
+map('n', '<leader>fh', '<cmd>Telescope help_tags<CR>', { desc = "Help" })
+map('n', '<leader>e', '<cmd>NvimTreeToggle<CR>', { desc = "Toggle file tree" })  -- если добавишь nvim-tree.lua
+
